@@ -223,6 +223,8 @@ private:
     uint32_t                                        m_offsetIntoHeader;
 
     /*               BC7 unshuffle                  */
+    bool                                            m_bc7PipelinesCreated = false;
+
     // Prepass
     Microsoft::WRL::ComPtr<ID3D12RootSignature>     m_prepassCSRootSignature;
     Microsoft::WRL::ComPtr<ID3D12PipelineState>     m_prepassCSPipelineState;

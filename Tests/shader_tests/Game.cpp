@@ -2377,7 +2377,8 @@ void Game::CreateBC7UnshufflePassD3D12Resources(std::vector<uint8_t>& shuffledBu
 {
     auto device = m_deviceResources->GetD3DDevice();
 
-    // Create RootSignature and PSO
+    // Create RootSignature and PSO once per Game instance (invariant across tests)
+    if (!m_bc7PipelinesCreated)
     {
         // PREPASS
         auto csBlobPrepass = DX::ReadData(L"PrepassB.cso");
@@ -2487,6 +2488,8 @@ void Game::CreateBC7UnshufflePassD3D12Resources(std::vector<uint8_t>& shuffledBu
             computePSODesc.CS = { csBlob.data(), csBlob.size() };
             DX::ThrowIfFailed(device->CreateComputePipelineState(&computePSODesc, IID_PPV_ARGS(m_unshuffleBinnedCSPSO[i].ReleaseAndGetAddressOf())));
         }
+
+        m_bc7PipelinesCreated = true;
     }
 
     // Shuffled buffer data. Since this is going to be accessed as a raw buffer which needs to be 
@@ -2774,24 +2777,7 @@ void Game::CompareAgainstOriginalBC7Data(std::vector<uint8_t> const& BC7Original
 
 void Game::ResetD3D12Resources() 
 {
-    // Prepass
-    m_prepassCSRootSignature.Reset();
-    m_prepassCSPipelineState.Reset();
-
-    // PrefixSum
-    m_prefixSumCSRootSignature.Reset();
-    m_prefixSumCSPipelineState.Reset();
-
-    // Mode Binning
-    m_modeBinningCSRootSignature.Reset();
-    m_modeBinningCSPipelineState.Reset();
-
-    // Unshuffle
-    m_unshuffleCSRootSignature.Reset();
-    for (uint32_t i = 0; i < BC7_MODES_COUNT; ++i) 
-    {
-        m_unshuffleBinnedCSPSO[i].Reset();
-    }
+    // BC7 root signatures and PSOs are immutable and cached across tests (matching BC1/3/4/5).
     m_unshufflePassCmdSignature.Reset();
 
     // Resources that need allocation
