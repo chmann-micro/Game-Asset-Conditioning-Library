@@ -2377,7 +2377,7 @@ void Game::CreateBC7UnshufflePassD3D12Resources(std::vector<uint8_t>& shuffledBu
 {
     auto device = m_deviceResources->GetD3DDevice();
 
-    // Create RootSignature and PSO once per Game instance (invariant across tests)
+    // Create RootSignatures, PSOs, and CommandSignature once per Game instance (invariant across tests)
     if (!m_bc7PipelinesCreated)
     {
         // PREPASS
@@ -2487,6 +2487,19 @@ void Game::CreateBC7UnshufflePassD3D12Resources(std::vector<uint8_t>& shuffledBu
             csBlob = DX::ReadData(s_perModeUnshufflePSONames[i].c_str());
             computePSODesc.CS = { csBlob.data(), csBlob.size() };
             DX::ThrowIfFailed(device->CreateComputePipelineState(&computePSODesc, IID_PPV_ARGS(m_unshuffleBinnedCSPSO[i].ReleaseAndGetAddressOf())));
+        }
+
+        // Execute Indirect command signature
+        {
+            D3D12_INDIRECT_ARGUMENT_DESC arguments[1] = {};
+            arguments[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
+
+            D3D12_COMMAND_SIGNATURE_DESC cmdSigDesc = {};
+            cmdSigDesc.NumArgumentDescs = std::size(arguments);
+            cmdSigDesc.pArgumentDescs = arguments;
+            cmdSigDesc.ByteStride = sizeof(UnshufflePassIndirectBuffer);
+
+            DX::ThrowIfFailed(device->CreateCommandSignature(&cmdSigDesc, nullptr, IID_PPV_ARGS(m_unshufflePassCmdSignature.ReleaseAndGetAddressOf())));
         }
 
         m_bc7PipelinesCreated = true;
@@ -2638,19 +2651,6 @@ void Game::CreateBC7UnshufflePassD3D12Resources(std::vector<uint8_t>& shuffledBu
             IID_PPV_ARGS(m_unshufflePassIndirectBuffer.ReleaseAndGetAddressOf())));
     }
 
-    // Execute Indirect command signature
-    {
-        D3D12_INDIRECT_ARGUMENT_DESC arguments[1] = {};
-        arguments[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
-
-        D3D12_COMMAND_SIGNATURE_DESC cmdSigDesc = {};
-        cmdSigDesc.NumArgumentDescs = std::size(arguments);
-        cmdSigDesc.pArgumentDescs = arguments;
-        cmdSigDesc.ByteStride = sizeof(UnshufflePassIndirectBuffer);
-
-        DX::ThrowIfFailed(device->CreateCommandSignature(&cmdSigDesc, nullptr, IID_PPV_ARGS(m_unshufflePassCmdSignature.ReleaseAndGetAddressOf())));
-    }
-
     // Upload shuffled data to GPU
     {
         m_deviceResources->ResetCommandList();
@@ -2777,8 +2777,7 @@ void Game::CompareAgainstOriginalBC7Data(std::vector<uint8_t> const& BC7Original
 
 void Game::ResetD3D12Resources() 
 {
-    // BC7 root signatures and PSOs are immutable and cached across tests (matching BC1/3/4/5).
-    m_unshufflePassCmdSignature.Reset();
+    // BC7 root signatures, PSOs, and command signature are immutable and cached across tests (matching BC1/3/4/5).
 
     // Resources that need allocation
     m_outBCnBuffer.Reset();
